@@ -51,7 +51,7 @@ async def extract_raw_articles_stream(
     
     # batch_id only labels this run; raw documents are selected by date range.
     # webPublicationDate is stored as an ISO string, so compare against ISO strings.
-    filter_dict = {}
+    filter_dict = {'deleted_at': None}
     
     if from_date or to_date:
         date_filter = {}

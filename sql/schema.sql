@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS warehouse.articles (
     checksum TEXT NOT NULL
 );
 
+-- Tracks whether the warehouse soft-delete has been mirrored to MongoDB.
+ALTER TABLE warehouse.articles
+    ADD COLUMN IF NOT EXISTS mongo_deleted_at TIMESTAMP WITH TIME ZONE;
+
 -- Index for published_at queries (required by MVP)
 CREATE INDEX IF NOT EXISTS idx_articles_published_at ON warehouse.articles(published_at);
 

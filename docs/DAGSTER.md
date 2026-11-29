@@ -5,7 +5,7 @@ reusable ops call the existing ingestion and transformation modules through a
 `PipelineResource`; the jobs supply the ordering and run configuration.
 Ops are used rather than assets because these are imperative, manually
 parameterized operations over a shared database, not independently
-materialized, partitioned datasets. No sensor is needed for these flows.
+materialized, partitioned datasets. A sensor monitors warehouse soft-deletes.
 
 ```
 orchestration/
@@ -13,7 +13,8 @@ orchestration/
   resources.py    # pipeline adapters and ingestion tuning
   ops.py          # window, metadata, articles, validation, transformation
   jobs.py         # jobs and config mappings
-  schedules.py    # optional, stopped daily schedule
+  schedules.py    # daily schedule
+  soft_deletions.py  # warehouse soft-delete sensor and MongoDB sync
   definitions.py  # code location
 ```
 
@@ -24,9 +25,10 @@ orchestration/
    are read by the existing application settings; don't put secrets in run config.
 2. Install with `uv sync`, then run `uv run dagster dev`. The code location is
    selected automatically by `pyproject.toml`.
-3. Open `http://127.0.0.1:3000` and launch a job from its Launchpad. All jobs
-   are manual initially. Set `DAGSTER_HOME` to a persistent directory if local
-   run history must survive restarts.
+3. Open `http://127.0.0.1:3000` and launch a job from its Launchpad. The
+   warehouse soft-delete sensor is enabled by default; schedules and sensors
+   require a running Dagster daemon. Set `DAGSTER_HOME` to a persistent
+   directory if local run history must survive restarts.
 
 Dagster CLI commands load the current working directory's `.env` and may
 override same-named shell variables. Check the effective database and mock
@@ -124,12 +126,28 @@ starts. Invalid windows fail before a row is created. Abrupt process termination
 can leave a `started` row; consult Dagster run history to reconcile it.
 Database and file logging failures are surfaced rather than silently ignored.
 
-`daily_full_pipeline_schedule` is stopped by default. It runs at 00:00 UTC
-using `api` if explicitly enabled in the UI. It processes the UTC date when
-the run starts, **not the previous completed day**; at midnight this is a
-partial day, and a queued run starting after midnight uses the later date.
-Choose an appropriate cron and window policy before enabling it. The daemon
-must be running. Other jobs have no schedule.
+`daily_full_pipeline_schedule` runs hourly at minute 0 UTC using `mock`, and is
+enabled by default in the current code. It processes the UTC date when the run
+starts, **not the previous completed day**; at midnight this is a partial day,
+and a queued run starting after midnight uses the later date. The daemon must
+be running.
+
+### Warehouse soft-deletes
+
+Set `warehouse.articles.deleted_at` to soft-delete an article. The
+`warehouse_soft_delete_sensor` polls for unsynchronized tombstones every 30
+seconds and launches `warehouse_soft_delete_sync_job`. It marks the matching
+document in the MongoDB news collection with the same `deleted_at` timestamp;
+it does not physically remove either row. `mongo_deleted_at` records successful
+synchronization, so failed MongoDB updates remain pending for a later sensor
+tick. Article IDs are mapped from the warehouse form `guardian:<source-id>` to
+the MongoDB document's `id`.
+
+The sensor retries a failed sync operation twice with exponential backoff. It
+must be running, and the Dagster daemon and both databases must be available.
+The transformer excludes MongoDB tombstones and does not clear a warehouse
+tombstone during later upserts. Ingestion preserves existing MongoDB tombstones
+instead of resetting them.
 
 The metadata search requests the entire inclusive range and all API pages;
 article ingestion then fetches the pending records scoped to that range and

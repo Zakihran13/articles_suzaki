@@ -29,11 +29,11 @@ def build_metadata_updates(data: List[Any], now: datetime):
                     "sectionName": n.get("sectionName"),
                     "created_at": n.get("created_at", now),
                     "updated_at": now,
-                    "deleted_at": None,  # For future recheck of deleted articles
                     **({"ingestion_source": n["ingestion_source"]} if "ingestion_source" in n else {}),
                 },
                 "$setOnInsert": {
                     "is_pull": n.get("is_pull", False),
+                    "deleted_at": None,
                 }
             },
         }

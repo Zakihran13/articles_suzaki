@@ -109,3 +109,35 @@ class PipelineResource(ConfigurableResource):
                 AsyncMongoDBConnection.close()
 
         return asyncio.run(run())
+
+    def has_pending_soft_deletes(self) -> bool:
+        """Check whether warehouse soft-deletes remain to be mirrored."""
+        async def run() -> bool:
+            from articles_suzaki.orchestration.soft_deletions import (
+                has_pending_warehouse_soft_deletes,
+            )
+
+            engine = init_async_db()
+            try:
+                return await has_pending_warehouse_soft_deletes(engine)
+            finally:
+                await engine.dispose()
+
+        return asyncio.run(run())
+
+    def sync_soft_deletes(self) -> int:
+        """Mirror pending warehouse soft-deletes to MongoDB."""
+        async def run() -> int:
+            from articles_suzaki.orchestration.soft_deletions import (
+                sync_warehouse_soft_deletes,
+            )
+
+            engine = init_async_db()
+            try:
+                db = get_async_mongodb(config.mongo_db_name)
+                return await sync_warehouse_soft_deletes(engine, db)
+            finally:
+                await engine.dispose()
+                AsyncMongoDBConnection.close()
+
+        return asyncio.run(run())

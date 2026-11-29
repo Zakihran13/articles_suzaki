@@ -162,14 +162,16 @@ async def upsert_warehouse_articles(
             checksum = EXCLUDED.checksum,
             updated_at = EXCLUDED.updated_at,
             ingestion_timestamp = EXCLUDED.ingestion_timestamp,
-            batch_id = EXCLUDED.batch_id,
-            deleted_at = NULL
+            batch_id = EXCLUDED.batch_id
         WHERE 
-            warehouse.articles.source_modified_at IS NULL
-            OR EXCLUDED.source_modified_at IS NULL
-            OR EXCLUDED.source_modified_at > warehouse.articles.source_modified_at
-            OR (EXCLUDED.source_modified_at = warehouse.articles.source_modified_at 
-                AND EXCLUDED.checksum != warehouse.articles.checksum)
+            warehouse.articles.deleted_at IS NULL
+            AND (
+                warehouse.articles.source_modified_at IS NULL
+                OR EXCLUDED.source_modified_at IS NULL
+                OR EXCLUDED.source_modified_at > warehouse.articles.source_modified_at
+                OR (EXCLUDED.source_modified_at = warehouse.articles.source_modified_at
+                    AND EXCLUDED.checksum != warehouse.articles.checksum)
+            )
         RETURNING (xmax = 0) AS inserted
     """)
     
