@@ -50,10 +50,10 @@ def build_news_updates(
                     "webPublicationDate": n["webPublicationDate"],
                     "fields": n.get("fields"),
                     "updated_at": now,
-                    "deleted_at": None,  # For future recheck of deleted articles
                 },
                 "$setOnInsert": {
                     "pull_at": now,
+                    "deleted_at": None,
                 },
             },
         }
